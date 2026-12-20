@@ -1,7 +1,9 @@
 """Check the generated files, independently of the Python article server."""
 import json
+import os
 from pathlib import Path
 import re
+from urllib.parse import quote_plus, unquote
 
 from build import DATA
 
@@ -17,12 +19,20 @@ ALLOWED = {f'<script src="/{script}.js" defer>'.encode() for script in ("reader"
 def check_site():
     details = json.loads((SITE / "snapshot.json").read_text())
     titles = json.loads((SITE / "search-index/titles.json").read_text())
+    urls = json.loads((SITE / "search-index/urls.json").read_text())
+    if urls != {i: "/nlab/show/" + quote_plus(name) + "/" for i, name in titles.items()}:
+        raise ValueError("Published article paths differ from the nLab title encoding")
     aliases = json.loads((SITE / "search-index/aliases.json").read_text())
     if len(titles) < 20000 or details["articles"] != len(titles):
         raise ValueError("Incomplete article catalog")
     if len(aliases) < 50000 or any(str(target) not in titles for target in aliases.values()):
         raise ValueError("Incomplete or broken alias index")
     required = {f"/p/{i}/" for i in titles}
+    required.update(urls.values())
+    variants = SITE / "case-variants.json"
+    lookup = json.loads(variants.read_text()) if variants.exists() else {}
+    if os.environ.get("GITHUB_ACTIONS") and lookup:
+        raise ValueError("Publishing requires a case-sensitive filesystem")
     required.update(f"/search-index/{i}.json" for i in range(128))
     required.update({"/", "/fonts/CM-OFL.txt", "/fonts/STIX-OFL.txt", "/404.html",
                      "/search-index/lengths.json", "/nlab/search/", "/logo.svg"})
@@ -50,8 +60,15 @@ def check_site():
         if LINK_TO_WIKI.search(article):
             raise ValueError(f"Raw wiki navigation in {path}")
         required.update(url.decode() for url in LOCAL_URL.findall(data))
-    if required - published:
-        raise ValueError(f"Broken internal URLs: {sorted(required - published)[:12]}")
+    paths = {"/" + lookup[url] if url in lookup else Path(unquote(url)).as_posix()
+             + ("/" if url.endswith("/") and url != "/" else "") for url in required}
+    missing = paths - published
+    if lookup:
+        # A parent directory on a Mac can inherit its casing from a longer
+        # title (e.g. Test and test/pa ge). Verify the actual requested path.
+        missing = {url for url in missing if not (SITE / url[1:] / "index.html").is_file()}
+    if missing:
+        raise ValueError(f"Broken internal URLs: {sorted(missing)[:12]}")
     if tar_bytes > 990_000_000:
         raise ValueError("Insufficient headroom for the Pages deployment archive")
     print(f"Verified {html_count:,} HTML files, {len(aliases):,} aliases and {len(required):,} "

@@ -1,4 +1,4 @@
-// Only the search page needs these indexes. All matches use local page IDs.
+// Search by page ID internally, then follow the publisher's canonical paths.
 (() => {
   const results = document.getElementById("search-results");
   if (!results) return;
@@ -22,11 +22,7 @@
     return text.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
   }
 
-  function url(id) {
-    return "/p/" + Number(id) + "/";
-  }
-
-  function display(heading, ids, titles) {
+  function display(heading, ids, titles, urls) {
     const label = document.createElement("h2");
     label.textContent = heading;
     const list = document.createElement("ul");
@@ -34,7 +30,7 @@
     for (const id of ids) {
       const item = document.createElement("li");
       const link = document.createElement("a");
-      link.href = url(id);
+      link.href = urls[id] + location.hash;
       link.textContent = titles[id];
       link.className = "existingWikiWord";
       item.append(link);
@@ -87,7 +83,7 @@
 
   async function search() {
     results.textContent = "Searching…";
-    const [titles, aliases] = await Promise.all([index("titles"), index("aliases")]);
+    const [titles, aliases, urls] = await Promise.all([index("titles"), index("aliases"), index("urls")]);
     const names = Object.entries(titles).map(([id, name]) => [name, Number(id)]);
     const term = fold(query);
     const matches = [];
@@ -102,7 +98,7 @@
       }
     }
     if (exact || insensitive) {
-      location.replace(url(exact || insensitive) + location.hash);
+      location.replace(urls[exact || insensitive] + location.hash);
       return;
     }
 
@@ -112,7 +108,7 @@
     const limit = 200;
     results.replaceChildren();
     if (seen.size) {
-      display("Titles and aliases", [...seen].slice(0, limit), titles);
+      display("Titles and aliases", [...seen].slice(0, limit), titles, urls);
       if (seen.size >= limit) return;
     }
     const status = document.createElement("p");
@@ -120,7 +116,7 @@
     results.append(status);
     const body = await bodyMatches(term, seen);
     status.remove();
-    if (body.length) display("Articles containing all search terms", body.slice(0, limit - seen.size), titles);
+    if (body.length) display("Articles containing all search terms", body.slice(0, limit - seen.size), titles, urls);
     else if (!seen.size) results.textContent = "No matches found. Try a shorter query.";
   }
 

@@ -8,7 +8,7 @@ from operator import itemgetter
 from serve import database
 
 
-def build_search(catalog, out):
+def build_search(catalog, out, urls):
     directory = out / "search-index"
     directory.mkdir(parents=True, exist_ok=True)
 
@@ -17,6 +17,7 @@ def build_search(catalog, out):
             json.dump(data, file, ensure_ascii=False, separators=(",", ":"))
 
     write("titles", catalog.titles)
+    write("urls", {page_id: urls[page_id] for page_id in catalog.titles})
     write("aliases", {name: page_id for name, page_id in catalog.names.items()
                       if catalog.titles.get(page_id) != name})
 

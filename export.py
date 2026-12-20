@@ -42,14 +42,21 @@ def category_path(category):
     return "/nlab/all_pages/" + slug + "/"
 
 
-def page_url(page_id):
-    return f"/p/{page_id}/"
+def article_file(url):
+    # ncatlab/nlab script/src/renderer/link_block.py uses quote_plus.
+    # The web server decodes percent escapes but preserves '+' in paths.
+    decoded = unquote(url.removeprefix("/nlab/show/")).rstrip("/")
+    parts = Path(decoded)
+    if not decoded or parts.is_absolute() or any(p.startswith(".") for p in parts.parts):
+        raise ValueError(f"Invalid article path {url}")
+    return Path("nlab/show") / parts / "index.html"
 
 
 class Export:
     def __init__(self, root):
         self.root = root
         self.catalog = Catalog()
+        self.urls = {i: article_path(name) + "/" for i, name in self.catalog.titles.items()}
         self.stats = Counter()
         self.missing = Counter()
         info = DATA / "snapshot.json"
@@ -92,7 +99,7 @@ class Export:
                 page_id = self.resolve(unquote(key))
             if page_id:
                 self.stats["linked"] += 1
-                url = page_url(page_id) + sep + fragment
+                url = self.urls[page_id] + sep + fragment
             else:
                 self.missing[title] += 1
                 url = "/nlab/search/?query=" + quote_plus(title)
@@ -102,7 +109,7 @@ class Export:
         elif action in {"latest_revisions", "page_categories", "search"}:
             url = "/nlab/" + action + "/"
         elif action == "show_by_id" and re.fullmatch(r"[0-9]{1,9}", key) and int(key) in self.catalog.titles:
-            url = page_url(int(key)) + sep + fragment
+            url = self.urls[int(key)] + sep + fragment
         elif action == "":
             url = "/"
         else:
@@ -149,7 +156,7 @@ class Export:
         return self.document("nLab" if name == "HomePage" else name, body, original)
 
     def directory(self, path, title, ids):
-        items = "".join(f'<li><a class="existingWikiWord" href="{page_url(i)}">'
+        items = "".join(f'<li><a class="existingWikiWord" href="{self.urls[i]}">'
                         f'{escape(self.catalog.titles[i])}</a></li>' for i in ids)
         write(self.root, path + "index.html", self.document(title,
               f'<p>{len(ids):,} pages in this snapshot.</p><ul class="directory">{items}</ul>'))
@@ -196,27 +203,36 @@ To see TeX when available, double-click a formula.</p>
                 shutil.copytree(src, self.root / name, ignore=shutil.ignore_patterns(".*"))
             else:
                 shutil.copyfile(src, self.root / name)
-        friendly = set()
+        written = set()
+        preview_paths = {}
         for i, name in self.catalog.titles.items():
             doc = self.article(i, name)
-            write(self.root, f"p/{i}/index.html", doc)
+            url = self.urls[i]
+            target = article_file(url)
+            if target in written:
+                raise ValueError(f"Two titles require the same URL: {url}")
+            written.add(target)
+            if (self.root / target).exists():
+                # Case-insensitive macOS volumes merge distinct titles such as
+                # Set and set. Only the preview needs this filesystem workaround.
+                target = Path("case-variants") / f"{i}.html"
+                preview_paths[url] = target.as_posix()
+            write(self.root, target, doc)
             if name == "HomePage":
                 write(self.root, "index.html", doc)
                 write(self.root, "nlab/index.html", doc)
-            # Common nLab bookmarks work without a 404. Unusual titles and
-            # aliases use the custom 404 and the same lookup as the search box.
-            slug = quote_plus(name)
-            if re.fullmatch(r"[a-zA-Z0-9_+-][a-zA-Z0-9_+.-]{0,175}", slug) and fold(slug) not in friendly:
-                friendly.add(fold(slug))
-                redirect = (f'<!doctype html><meta charset="utf-8">{HEAD}<title>{escape(name)}</title>'
-                            f'<a id="article-destination" href="{page_url(i)}">{escape(name)}</a>'
-                            '<script src="/routes.js" defer></script>')
-                write(self.root, f"nlab/show/{slug}/index.html", redirect)
+            # Keep previously shared numeric links alive, including fragments.
+            redirect = (f'<!doctype html><meta charset="utf-8">{HEAD}<title>{escape(name)}</title>'
+                        f'<a id="article-destination" href="{url}">{escape(name)}</a>'
+                        '<script src="/routes.js" defer></script>')
+            write(self.root, f"p/{i}/index.html", redirect)
             self.stats["articles"] += 1
             if self.stats["articles"] % 5000 == 0:
                 print(f"Rendered {self.stats['articles']:,} articles", flush=True)
+        if preview_paths:
+            write(self.root, "case-variants.json", json.dumps(preview_paths))
         self.other_pages()
-        build_search(self.catalog, self.root)
+        build_search(self.catalog, self.root, self.urls)
         self.stats["search_fallbacks"] = sum(self.missing.values())
         if self.stats["linked"] < 1000000 or self.stats["search_fallbacks"] > self.stats["linked"] * .01:
             raise ValueError(f"Unexpected link coverage: {self.stats}, {self.missing.most_common(4)}")

@@ -4,7 +4,8 @@ const base = process.argv[2] || "http://127.0.0.1:8418";
 const titles = require("./data/site/search-index/titles.json");
 const snapshot = require("./data/site/snapshot.json");
 const id = name => Object.keys(titles).find(k => titles[k] === name);
-const path = name => "/p/" + id(name) + "/";
+const urls = require("./data/site/search-index/urls.json");
+const path = name => urls[id(name)];
 
 async function run(browser) {
   const page = await browser.newPage({viewport: {width: 1360, height: 900}});
@@ -65,6 +66,15 @@ async function run(browser) {
   assert(await page.evaluate(() => window.printed));
   await page.goto(base + "/nlab/show/Yoneda+lemma/");
   await check(path("Yoneda lemma"));
+  await page.goto(base + "/p/1151/");
+  await check("/nlab/show/cohomology/");
+  await page.goto(base + "/p/17/#DefinitionTheoremProofEnvironments");
+  await check("/nlab/show/HowTo/#DefinitionTheoremProofEnvironments");
+  for (const name of ["Set", "set"]) {
+    await search(name);
+    await check("/nlab/show/" + name + "/");
+    assert.equal(await page.title(), name + " in nLab");
+  }
   await page.goto(base + "/nlab/show/%E2%88%9E-categories");
   await check(path("infinity-category"));
   await page.goto(base + path("2-groupoid"));

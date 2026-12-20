@@ -10,7 +10,7 @@ This is an independent educational mirror, unaffiliated with the nLab. The artic
 - Search resolves exact titles and aliases, then lists partial titles and articles containing all query words. It runs in the browser using a small title index and portions of the full-text index. Search for **∞-categories** to try a redirect.
 - Hover over or focus a Context box to open it. Double-click a formula with embedded TeX to view its source. Use a current browser with native MathML support.
 - All Pages lists the snapshot. Latest Revisions shows the 100 highest page revision IDs. The mirror has one saved revision per article. Uploaded files, companion wikis, discussions and editing are outside this export. Separately hosted illustrations have placeholders. Older diagrams may have browser-specific positioning issues.
-- Each article has a stable numeric path such as [category](https://nlab.omnimodal.org/p/111/). Ordinary nLab-style bookmarks also work. Unusual spellings and aliases use the custom 404 page and browser search to resolve the title.
+- Article addresses follow the [nLab renderer](https://github.com/ncatlab/nlab/blob/355801226cc0fe5566f7a6fe29086d0a077ca735/script/src/renderer/link_block.py#L390-L407). For example, [category theory](https://nlab.omnimodal.org/nlab/show/category+theory/) uses the exported title with Python’s `quote_plus` encoding and the trailing slash of a static directory. Older numeric bookmarks redirect to the named article and preserve the section. Aliases use the custom 404 page and browser search.
 
 ## How publication works
 
