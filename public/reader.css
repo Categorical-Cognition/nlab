@@ -1,0 +1,25 @@
+svg[viewBox], img, dialog { max-width: 100% }
+#pageName .webName a { color: inherit; text-decoration: none }
+#pageName, .directory li, .attachment, dialog pre { overflow-wrap: anywhere }
+dialog pre { white-space: pre-wrap }
+.directory { columns: 16em; column-gap: 2em; padding-left: 1.2em }
+.directory li { break-inside: avoid; margin-bottom: .3em }
+.attachment { font-size: .9em; font-style: italic; color: #595959 }
+.printing .navigation:not(.navfoot), .printing .rightHandSide { display: none }
+@media print {
+  .navigation, .rightHandSide, #gsearch { display: none }
+}
+@media screen and (max-width: 650px) {
+  #Container { margin: 0 }
+  #Content { box-sizing: border-box }
+  .navigation:not(.navfoot) {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px;
+    left: 0; right: 0; padding: 6px 12px;
+  }
+  .navigation:not(.navfoot) a, input[type=text]#searchField { margin: 0 }
+  #navigationSearchForm { flex-basis: 100%; text-align: center }
+  h1#pageName { margin-top: 155px; font-size: 1.9em }
+  div.rightHandSide { float: none; width: auto; margin-left: 0; padding-left: 1em }
+  #revision { overflow-wrap: anywhere }
+  .maruku-equation, math[display=block] { overflow-x: auto }
+}

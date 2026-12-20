@@ -1,0 +1,18 @@
+#pageName > span > img { margin: 0; width: 1.872em; height: 1.8em }
+.mirror-note {
+  display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline;
+  margin: 0 0 1rem; padding: 0 0 .65rem; border-bottom: 1px solid #d7e2d7;
+  font: 13px/1.5 system-ui, sans-serif; color: #536456;
+}
+.mirror-note strong { font-weight: 600; font-style: normal }
+.mirror-note a { color: #276532 }
+.mirror-note .credit { margin-left: auto }
+#revision .attachment { overflow-wrap: anywhere }
+.navfoot button {
+  padding: 0; margin-right: 20px; background: none; border: none; cursor: pointer;
+  color: #626262; font: 13px sans-serif; text-decoration: underline;
+}
+@media screen and (max-width: 650px) {
+  .mirror-note .credit { margin-left: 0 }
+  #gsearch input { max-width: 100%; box-sizing: border-box }
+}

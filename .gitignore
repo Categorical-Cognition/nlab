@@ -1,0 +1,14 @@
+/data/
+__pycache__/
+.DS_Store
+node_modules/
+*.pyc
+.env*
+/public/*
+!/public/reader.js
+!/public/reader.css
+!/public/search.js
+!/public/routes.js
+!/public/mirror.css
+!/public/logo.svg
+!/public/article.css

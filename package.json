@@ -1,0 +1,10 @@
+{
+  "name": "omnimodal-nlab-mirror",
+  "private": true,
+  "scripts": {
+    "test": "python3 preview.py --test"
+  },
+  "devDependencies": {
+    "playwright": "1.61.0"
+  }
+}

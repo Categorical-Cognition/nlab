@@ -1,0 +1,75 @@
+name: Refresh and publish the nLab mirror
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '27 6 * * *'
+  workflow_dispatch:
+    inputs:
+      pinned:
+        type: boolean
+        description: Use the tested December 19, 2026 snapshot
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nlab-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test snapshot validation and import
+        run: python3 -m unittest discover
+      - name: Import matched official revisions
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          USE_PINNED: ${{ inputs.pinned }}
+        run: |
+          if [ "$USE_PINNED" = true ]; then
+            python3 refresh.py --pinned
+          else
+            python3 refresh.py
+          fi
+      - name: Generate the static site
+        run: |
+          python3 fetch-assets.py
+          python3 export.py
+          python3 verify.py
+      - name: Test navigation and rendering in Chromium
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          if command -v google-chrome >/dev/null; then
+            export BROWSER="$(command -v google-chrome)"
+          else
+            ./node_modules/.bin/playwright install --with-deps chromium
+          fi
+          npm test
+      - name: Upload only the tested site
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: data/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy to Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
